@@ -76,8 +76,10 @@ public class ForgeCalculatorOverlay extends ICalculatorOverlay {
         if(slot == null) return false;
 
         // Player inventory: only main inventory (0-26) and hotbar (27-35); skip armor (36-39) and offhand (40).
+        // getSlotIndex() is used instead of getContainerSlot() because creative inventory wraps the
+        // player inventory in SlotWrapper, which only delegates getSlotIndex() to the real slot.
         if(slot.container instanceof Inventory) {
-            return slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 36;
+            return slot.getSlotIndex() >= 0 && slot.getSlotIndex() < 36;
         }
 
         // Crafting grids and their result slots are not storage.

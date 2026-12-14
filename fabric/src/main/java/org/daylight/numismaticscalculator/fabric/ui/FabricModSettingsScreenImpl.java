@@ -6,6 +6,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.daylight.numismaticscalculator.fabric.config.ConfigHandler;
+import org.daylight.numismaticscalculator.fabric.replacements.api.FabricGuiGraphics;
+import org.daylight.numismaticscalculator.replacements.SingletonInstances;
 import org.jetbrains.annotations.NotNull;
 
 public class FabricModSettingsScreenImpl extends Screen {
@@ -31,10 +33,18 @@ public class FabricModSettingsScreenImpl extends Screen {
     }
 
     @Override
+    public void renderBackground(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        super.renderBackground(graphics, mouseX, mouseY, delta);
+        // Draw the mod settings panel between the blurred background and the screen widgets.
+        SingletonInstances.MOD_SETTINGS_OVERLAY.render(new FabricGuiGraphics(graphics), delta, mouseX, mouseY);
+    }
+
+    @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        this.renderBackground(graphics, mouseX, mouseY, delta);
-        graphics.drawString(this.font, this.title, (this.width - this.font.width(this.title)) / 2, 20, 0xFFFFFF);
+        // Screen.render() calls renderBackground() (which also draws the settings panel) and then
+        // renders the widgets; the title is drawn last so neither the blur nor the panel covers it.
         super.render(graphics, mouseX, mouseY, delta);
+        graphics.drawString(this.font, this.title, (this.width - this.font.width(this.title)) / 2, 20, 0xFFFFFF);
     }
 
     @Override

@@ -1,9 +1,11 @@
 package org.daylight.numismaticscalculator.neoforge.events;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ContainerScreenEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.daylight.numismaticscalculator.neoforge.ModKeyBindings;
 import org.daylight.numismaticscalculator.neoforge.replacements.api.NeoForgeGuiGraphics;
@@ -22,17 +24,41 @@ public class ScreenEvents {
 //
 //    }
 
+    /**
+     * Container overlays must be drawn in the container foreground pass, which runs before
+     * ContainerScreen.renderTooltip / deferred tooltip rendering. ScreenEvent.Render.Post fires
+     * after tooltips in 1.21.1, so drawing there puts the overlay on top of item tooltips.
+     */
     @SubscribeEvent
-    public void onScreenRender(ScreenEvent.Render.Post event) {
+    public void onContainerScreenForeground(ContainerScreenEvent.Render.Foreground event) {
         IGuiGraphics abstractGraphics = new NeoForgeGuiGraphics(event.getGuiGraphics());
-        IScreen abstractScreen = new NeoForgeScreen(event.getScreen());
+        AbstractContainerScreen<?> screen = event.getContainerScreen();
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
 
-        if (SingletonInstances.CALCULATOR_OVERLAY.shouldRenderOnScreen(abstractScreen)) {
-            SingletonInstances.CALCULATOR_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
-            NeoForgeSelectionRenderer.renderSelection(event.getGuiGraphics(), (AbstractContainerScreen<?>) event.getScreen());
+        // ContainerScreenEvent.Render.Foreground is fired while the pose is translated by
+        // (guiLeft, guiTop). Our overlays use absolute screen coordinates, so undo that shift.
+        var pose = event.getGuiGraphics().pose();
+        pose.pushPose();
+        pose.translate(-screen.getGuiLeft(), -screen.getGuiTop(), 0f);
+        try {
+            SingletonInstances.CALCULATOR_OVERLAY.render(abstractGraphics, partialTick, event.getMouseX(), event.getMouseY());
+            NeoForgeSelectionRenderer.renderSelection(event.getGuiGraphics(), screen);
+            SingletonInstances.GUI_MANAGER_OVERLAY.render(abstractGraphics, partialTick, event.getMouseX(), event.getMouseY());
+        } finally {
+            pose.popPose();
         }
-        SingletonInstances.GUI_MANAGER_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
-        SingletonInstances.MOD_SETTINGS_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
+    }
+
+    /**
+     * The settings overlay is part of the screen background: drawing it right after the blurred
+     * background keeps the screen title and the vanilla Back button on top of it instead of being
+     * covered by the overlay.
+     */
+    @SubscribeEvent
+    public void onScreenBackgroundRendered(ScreenEvent.BackgroundRendered event) {
+        IGuiGraphics abstractGraphics = new NeoForgeGuiGraphics(event.getGuiGraphics());
+        SingletonInstances.MOD_SETTINGS_OVERLAY.render(abstractGraphics, 0f,
+                SingletonInstances.INPUT_UTILS.getMouseX(), SingletonInstances.INPUT_UTILS.getMouseY());
     }
 
     @SubscribeEvent

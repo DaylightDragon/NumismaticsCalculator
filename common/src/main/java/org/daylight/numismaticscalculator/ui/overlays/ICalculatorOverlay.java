@@ -615,6 +615,17 @@ public abstract class ICalculatorOverlay implements IOverlay {
             if(mainFloatingPanel != null) {
                 mainFloatingPanel.setPosition(0, 0);
                 mainFloatingPanel.layoutElements();
+
+                // Keep lastOverlayPosition in screen coordinates even while the overlay itself is
+                // hidden: the GUI manager buttons are placed relative to it and would otherwise
+                // use the stale design-space bounds from init() until the overlay is shown once.
+                OverlayViewport target = computeTargetViewport(screen.getAsAbstractContainerScreen());
+                lastOverlayPosition = new Quartet<>(target.getX(), target.getY(), target.getScreenWidth(), target.getScreenHeight());
+                if(!UiState.coinCalculatorOverlayActive || !viewportInitialized) {
+                    viewportY = target.getY();
+                    animatedDesignHeight = target.getDesignHeight();
+                    viewportInitialized = true;
+                }
             }
         }
     }
@@ -762,6 +773,9 @@ public abstract class ICalculatorOverlay implements IOverlay {
         for (ISlot slot : slots) {
             // Only slots of the container the drag started in are part of the selection.
             if (containerClass != null && !containerClass.equals(slot.getContainerClass())) continue;
+            // Armor, offhand, crafting, result and other non-storage slots never take part in it,
+            // even if the rectangle geometrically covers them.
+            if (!isSlotValidForSelection(screen, slot)) continue;
 
             int localX = getXApproximated(slot);
             int localY = getYApproximated(slot);

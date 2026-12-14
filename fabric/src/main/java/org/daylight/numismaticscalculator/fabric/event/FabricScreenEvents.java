@@ -72,7 +72,8 @@ public class FabricScreenEvents {
                     SingletonInstances.CALCULATOR_OVERLAY.render(g, tickDelta, mouseX, mouseY);
                 }
                 SingletonInstances.GUI_MANAGER_OVERLAY.render(g, tickDelta, mouseX, mouseY);
-                SingletonInstances.MOD_SETTINGS_OVERLAY.render(g, tickDelta, mouseX, mouseY);
+                // MOD_SETTINGS_OVERLAY is drawn by FabricModSettingsScreenImpl itself between the
+                // background and the screen title/back button.
             });
 
             // Key press

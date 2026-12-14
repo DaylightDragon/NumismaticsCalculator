@@ -31,9 +31,11 @@ public class NeoForgeModSettingsScreenImpl extends Screen {
 
     @Override
     public void render(@NotNull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 0xFFFFFF);
+        // Screen.render() calls renderBackground() itself (and with it ScreenEvent.BackgroundRendered,
+        // where the mod settings overlay is drawn), then renders the widgets. Calling renderBackground
+        // here as well would blur the title and redraw the overlay on top of it.
         super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, this.title, this.width / 2, 20, 0xFFFFFF);
     }
 
     @Override

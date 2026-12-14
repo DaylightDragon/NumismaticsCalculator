@@ -78,7 +78,8 @@ public class FabricCalculatorOverlay extends ICalculatorOverlay {
 
         // Player inventory: only main inventory (0-26) and hotbar (27-35); skip armor (36-39) and offhand (40).
         if(slot.container instanceof Inventory) {
-            return slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 36;
+            Slot realSlot = unwrapCreativeSlot(slot);
+            return realSlot.getContainerSlot() >= 0 && realSlot.getContainerSlot() < 36;
         }
 
         // Crafting grids and their result slots are not storage.
@@ -93,6 +94,20 @@ public class FabricCalculatorOverlay extends ICalculatorOverlay {
         // Anything else (chests, barrels, shulkers, hoppers, machines, custom backpack containers)
         // is allowed, so modded grids of any width work; selection is done by slot coordinates.
         return true;
+    }
+
+    /**
+     * In creative mode the "Inventory" tab replaces the menu slots with SlotWrapper objects around
+     * the real InventoryMenu slots. A SlotWrapper stores its menu slot id in the container-slot
+     * field, so it has to be mapped back to the wrapped slot to know which inventory slot it is.
+     */
+    private static Slot unwrapCreativeSlot(Slot slot) {
+        if(!slot.getClass().getName().endsWith("CreativeModeInventoryScreen$SlotWrapper")) return slot;
+        var player = Minecraft.getInstance().player;
+        if(player == null) return slot;
+        int menuSlot = slot.getContainerSlot();
+        if(menuSlot < 0 || menuSlot >= player.inventoryMenu.slots.size()) return slot;
+        return player.inventoryMenu.slots.get(menuSlot);
     }
 
     @Override
