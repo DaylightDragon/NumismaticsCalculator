@@ -54,44 +54,185 @@ public abstract class ICalculatorOverlay implements IOverlay {
         if(mainFloatingPanel != null) mainFloatingPanel.layoutElements();
     }
 
-    protected int positionAnimationStartY = 0;
-    protected int positionAnimationEndY = 0;
-    protected boolean positionAnimationActive = false;
-    protected long positionAnimationStartTime = 0;
+    protected final OverlayViewport viewport = new OverlayViewport();
+    private int viewportY = Integer.MIN_VALUE;
+    private boolean viewportInitialized = false;
 
-    public abstract void replacePositionAnimationData();
+    // Smoothing state. The overlay position follows the live layout target every frame instead of
+    // travelling to a Y that was frozen when the tab was clicked: the second page only settles its
+    // height a frame or two later, and a stale target used to end with a visible snap.
+    private int animationDurationMs = 0;
+    private long lastFrameNanos = 0;
+    private float animatedDesignHeight = 1f;
 
-    protected float easeOutCubic(float t) {
-        return 1 - (float)Math.pow(1 - t, 3);
+    private static final int VIEWPORT_MARGIN = 4;
+    private static final int VIEWPORT_GAP_TO_INVENTORY = 10;
+    private static final float MIN_VIEWPORT_SCALE = 0.2f;
+
+    /** Runtime switch: shrink the overlay so it fits into the free space left of the inventory. */
+    protected abstract boolean isAdaptiveScaleEnabled();
+
+    /** Runtime switch: animate the overlay when its height changes between pages. */
+    protected abstract boolean isPositionAnimationEnabled();
+
+    public OverlayViewport getViewport() {
+        return viewport;
     }
 
-    protected float easeInOutSine(float t) {
-        return -(float)Math.cos(Math.PI * t) / 2 + 0.5f;
+    /** Bottom edge of the overlay as it is actually drawn, in screen coordinates. */
+    public int getOverlayScreenBottom() {
+        if(!viewportInitialized) return 0;
+        return viewport.getY() + Math.max(1, Math.round(animatedDesignHeight * viewport.getScale()));
     }
 
-    protected void runPositionAnimation(int positionAnimationDuration) {
-//        System.out.println(positionAnimationActive + " " + positionAnimationStartTime + " " + positionAnimationDuration);
-        if(!positionAnimationActive) return;
-        long currentTime = Calendar.getInstance().getTimeInMillis();
-//        System.out.println("positionAnimationDuration: " + positionAnimationDuration);
-        if(currentTime - positionAnimationStartTime < positionAnimationDuration) {
-            float t = (currentTime - positionAnimationStartTime) / (float) positionAnimationDuration;
-            if (t > 1.0f) t = 1.0f;
+    /**
+     * Computes where the overlay should be drawn. The panel keeps its own (design) size; only the
+     * viewport scale changes, so every element - text, buttons, icons - shrinks by the same factor.
+     */
+    protected OverlayViewport computeTargetViewport(IAbstractContainerScreen<?> screen) {
+        int designWidth = Math.max(1, mainFloatingPanel.getPreferredWidth());
+        int designHeight = Math.max(1, mainFloatingPanel.getPreferredHeight());
+        // Scale must not depend on the active page or on the currently visible conversion rows,
+        // otherwise the whole overlay would resize (and its width would jump) when switching tabs.
+        int scaleDesignWidth = quantizeWidth(designWidth);
+        int scaleDesignHeight = getStableDesignHeight();
 
-            float progress = easeInOutSine(t);
-//            float newY = easeOutCubic(t);
-            float newY = positionAnimationStartY + (positionAnimationEndY - positionAnimationStartY) * progress;
-//            System.out.println("Progress: " + progress + ", newY: " + newY);
+        int screenWidth = screen.width();
+        int screenHeight = screen.height();
+        int guiLeft = screen.getGuiLeft();
 
-            float prevY = mainFloatingPanel.getY();
-            mainFloatingPanel.setBounds(mainFloatingPanel.getX(), (int) newY, mainFloatingPanel.getWidth(), mainFloatingPanel.getHeight());
-            if(t >= 1.0f) { // Math.abs(newY - prevY) < 0.5
-                positionAnimationActive = false;
-                mainFloatingPanel.setBounds(mainFloatingPanel.getX(), positionAnimationEndY, mainFloatingPanel.getWidth(), mainFloatingPanel.getHeight());
-            }
-        } else {
-            mainFloatingPanel.setBounds(mainFloatingPanel.getX(), positionAnimationEndY, mainFloatingPanel.getWidth(), mainFloatingPanel.getHeight());
-            positionAnimationActive = false;
+        int availX = VIEWPORT_MARGIN;
+        int availY = VIEWPORT_MARGIN;
+        int availRight = Math.max(availX + 1, guiLeft - VIEWPORT_MARGIN);
+        int availBottom = Math.max(availY + 1, screenHeight - VIEWPORT_MARGIN);
+
+        boolean adaptive = isAdaptiveScaleEnabled();
+        float scale = 1f;
+        if (adaptive) {
+            float byWidth = (availRight - availX) / (float) scaleDesignWidth;
+            float byHeight = (availBottom - availY) / (float) scaleDesignHeight;
+            scale = Math.min(1f, Math.min(byWidth, byHeight));
+            if (scale < MIN_VIEWPORT_SCALE) scale = MIN_VIEWPORT_SCALE;
+            scale = snapScaleDown(scale);
+        }
+
+        OverlayViewport result = new OverlayViewport();
+        result.setScale(scale);
+        result.setDesignSize(designWidth, designHeight);
+
+        int scaledWidth = result.getScreenWidth();
+        int scaledHeight = result.getScreenHeight();
+
+        int x = guiLeft - VIEWPORT_GAP_TO_INVENTORY - scaledWidth;
+        if (x < availX) x = availX;
+
+        int y = (screenHeight - scaledHeight) / 2;
+        if (y < availY) y = availY;
+        if (y + scaledHeight > availBottom) y = Math.max(availY, availBottom - scaledHeight);
+
+        result.setPosition(x, y);
+
+        if (adaptive) {
+            result.setClip(availX, availY, availRight, availBottom);
+            result.setClipEnabled(true);
+        }
+
+        return result;
+    }
+
+    /** 1/32 steps: keeps the visual size stable while never growing beyond the available space. */
+    private static float snapScaleDown(float scale) {
+        float snapped = (float) Math.floor(scale * 32f) / 32f;
+        if (snapped < 0.05f) return scale;
+        return snapped;
+    }
+
+    /** Rounds the width used for scaling up to a coarse grid so coin totals do not resize the overlay. */
+    private static int quantizeWidth(int width) {
+        return ((width + 15) / 16) * 16;
+    }
+
+    /**
+     * Tallest possible version of the overlay: the real height with the overhead of the root panel
+     * plus the tallest of both pages (including conversion rows that are currently hidden).
+     */
+    private int getStableDesignHeight() {
+        int current = Math.max(1, mainFloatingPanel.getPreferredHeight());
+        if (pagesStackPanel == null || page1VLayout == null || page2VLayout == null) return current;
+
+        int stackCurrent = pagesStackPanel.getPreferredHeight();
+        int tallestPage = Math.max(page1VLayout.getMaxPreferredHeight(), page2VLayout.getMaxPreferredHeight());
+        return Math.max(1, current - stackCurrent + tallestPage);
+    }
+
+    /** Called by the platform overlay every frame: how long the overlay should take to settle. */
+    protected void setPositionAnimationDuration(int durationMs) {
+        this.animationDurationMs = Math.max(0, durationMs);
+    }
+
+    /**
+     * Moves the viewport towards the target with an exponential (frame-rate independent) soft-follow.
+     * Like the old animation it takes roughly {@code animationDurationMs} to settle, but it reacts to
+     * a target that changes mid-flight instead of jumping when the page finally lays out.
+     */
+    private void updateAnimatedPose(OverlayViewport target) {
+        int targetY = target.getY();
+        int targetHeight = target.getDesignHeight();
+
+        long now = System.nanoTime();
+        float dtMs = lastFrameNanos == 0 ? 16f : Math.min(200f, (now - lastFrameNanos) / 1_000_000f);
+        lastFrameNanos = now;
+
+        if(!viewportInitialized || !isPositionAnimationEnabled() || animationDurationMs <= 0) {
+            viewportY = targetY;
+            animatedDesignHeight = targetHeight;
+            viewportInitialized = true;
+            return;
+        }
+
+        // ~95% of the distance is covered by the time the configured duration has elapsed.
+        float timeConstant = Math.max(16f, animationDurationMs / 3f);
+        float k = 1f - (float) Math.exp(-dtMs / timeConstant);
+
+        viewportY += Math.round((targetY - viewportY) * k);
+        if(Math.abs(targetY - viewportY) <= 1) viewportY = targetY;
+
+        animatedDesignHeight += (targetHeight - animatedDesignHeight) * k;
+        if(Math.abs(targetHeight - animatedDesignHeight) < 0.5f) animatedDesignHeight = targetHeight;
+    }
+
+    /**
+     * Draws the overlay through the viewport transform. Mouse coordinates are converted back to
+     * design space so hover states and clicks stay aligned with what is on screen.
+     */
+    protected void renderPanel(IGuiGraphics graphics, IAbstractContainerScreen<?> screen, Integer mouseX, Integer mouseY, float partialTick) {
+        if(mainFloatingPanel == null) return;
+
+        OverlayViewport target = computeTargetViewport(screen);
+        updateAnimatedPose(target);
+
+        target.setPosition(target.getX(), viewportY);
+        viewport.copyFrom(target);
+
+        int designMouseX = Math.round(viewport.toDesignX(mouseX == null ? 0 : mouseX));
+        int designMouseY = Math.round(viewport.toDesignY(mouseY == null ? 0 : mouseY));
+        if (mouseX == null || mouseY == null || !viewport.containsScreenPoint(mouseX, mouseY)) {
+            // Keep hover states off when the mouse is outside the (possibly clipped) overlay.
+            designMouseX = -10000;
+            designMouseY = -10000;
+        }
+
+        viewport.apply(graphics);
+        try {
+            mainFloatingPanel.render(graphics, designMouseX, designMouseY, partialTick);
+        } finally {
+            viewport.reset(graphics);
+        }
+
+        lastOverlayPosition = new Quartet<>(viewport.getX(), viewport.getY(), viewport.getScreenWidth(),
+                Math.max(1, getOverlayScreenBottom() - viewport.getY()));
+        if(SingletonInstances.GUI_MANAGER_OVERLAY != null) {
+            SingletonInstances.GUI_MANAGER_OVERLAY.updateOverlayPosition(screen);
         }
     }
 
@@ -145,7 +286,6 @@ public abstract class ICalculatorOverlay implements IOverlay {
         conversionOutputReturns.updateInternalValues();
 //            conversionOutputReturns.layoutElements();
         mainFloatingPanel.layoutElements();
-        replacePositionAnimationData();
     }
 
     private UIElement createConversionLine(String itemName, IComponent displayName, Supplier<Integer> amount, IFont font) {
@@ -174,53 +314,6 @@ public abstract class ICalculatorOverlay implements IOverlay {
         return coinMain;
     }
 
-    public Quartet<Integer, Integer, Integer, Integer> getOverlayBoundsForScreen(IAbstractContainerScreen<?> screen) {
-        int prefWGlobal = mainFloatingPanel.getPreferredWidth();
-        int prefHGlobal = mainFloatingPanel.getPreferredHeight();
-
-        int screenW = screen.width();
-        int screenH = screen.height();
-
-        int invLeft = screen.getGuiLeft();
-        int left = invLeft - prefWGlobal - 10;
-        int top = (screenH - prefHGlobal) / 2;
-        int right = left + prefWGlobal;
-        int bottom = top + prefHGlobal;
-
-        if(left < 5) left = 5;
-        if(top < 5) top = 5;
-
-        if(bottom > screenH - 5) {
-            int newBottom = screenH - 5;
-            top -= bottom - newBottom;
-            bottom = newBottom;
-
-            if (top < 5) {
-                top = 5;
-//                bottom = top + prefHGlobal;
-            }
-        }
-
-//        System.out.println("Right:" + right + ", invleft: " + invLeft + ", left: " + left);
-
-        if(right > invLeft - 5) {
-            int newRight = invLeft - 5;
-            left -= right - newRight;
-            right = newRight;
-
-            if (left < 5) {
-                left = 5;
-            }
-        }
-
-//        System.out.println(left + " " + right + " | " + invLeft + " " + screenH);
-//        System.out.println(right - left);
-
-        return new Quartet<>(left, top, right - left, bottom - top); //  + prefHGlobal * 0.4
-
-//      return new Quartet<>(0, 0, prefWGlobal, prefHGlobal);
-    }
-
     private UIVerticalLayout conversionOutputMain;
     private UIVerticalLayout conversionOutputReturns;
 
@@ -237,12 +330,17 @@ public abstract class ICalculatorOverlay implements IOverlay {
             @Override
             public void layoutElements() {
                 super.layoutElements();
-                lastOverlayPosition = new Quartet<>(x, y, width, height);
+
+                // The vertical layout only measures the *enabled* children, so the panel would shrink
+                // to the active page and visibly jump when switching tabs. getPreferredWidth() takes
+                // every child into account (both pages, all translations), so the width stays stable.
+                this.width = clampWidth(getPreferredWidth());
+
                 UIAxisLayout modesPanelT = modesPanel.get();
-                modesPanelT.setBounds(modesPanelT.getX(), modesPanelT.getY(),
-                        (int) (mainFloatingPanel.getWidth() - mainFloatingPanel.getPadding() * 2), modesPanelT.getHeight());
-                SingletonInstances.GUI_MANAGER_OVERLAY.updateOverlayPosition(screen);
-//                replacePositionAnimationData();
+                if (modesPanelT != null) {
+                    modesPanelT.setBounds(modesPanelT.getX(), modesPanelT.getY(),
+                            (int) Math.max(1, getWidth() - getPadding() * 2), modesPanelT.getHeight());
+                }
             }
         };
         mainFloatingPanel.setId("Main Pages VERTICAL Panel");
@@ -292,7 +390,6 @@ public abstract class ICalculatorOverlay implements IOverlay {
 
                 if(pagesStackPanel != null) pagesStackPanel.setActiveIndex(0);
                 if(mainFloatingPanel != null) mainFloatingPanel.layoutElements();
-                replacePositionAnimationData();
                 return true;
             }
         });
@@ -323,7 +420,6 @@ public abstract class ICalculatorOverlay implements IOverlay {
 
                 if(pagesStackPanel != null) pagesStackPanel.setActiveIndex(1);
                 if(mainFloatingPanel != null) mainFloatingPanel.layoutElements();
-                replacePositionAnimationData();
                 return true;
             }
         });
@@ -486,29 +582,50 @@ public abstract class ICalculatorOverlay implements IOverlay {
 
         pagesStackPanel.addElement(page2VLayout);
 
+        // The panel always lives in its own design space at (0, 0); the viewport is what actually
+        // places and scales it on the screen.
+        mainFloatingPanel.setPosition(0, 0);
         mainFloatingPanel.layoutElements();
         mainFloatingPanel.updateInternalValues();
 
-        Quartet<Integer, Integer, Integer, Integer> bounds = getOverlayBoundsForScreen(screen);
-        lastOverlayPosition = bounds;
-        mainFloatingPanel.setBounds(bounds.getA(), bounds.getB(), bounds.getC(), bounds.getD());
+        lastOverlayPosition = new Quartet<>(0, 0, mainFloatingPanel.getWidth(), mainFloatingPanel.getHeight());
     }
 
     public void disableSelection() {
         if(selectSwitchBtn != null) selectSwitchBtn.setOutlineWidth(0);
         if(selectSwitchBtn != null) mainFloatingPanel.layoutElements();
         if(UiState.selectionModeActive) {
-            ICalculatorOverlay.clearAllSelectionData();
+            clearAllSelectionData();
         }
         UiState.selectionModeActive = false;
     }
 
+    /**
+     * Called when a container screen is closed. The selection mode itself stays enabled so the
+     * player can keep using it in the next inventory; only the transient drag state is dropped.
+     */
+    public void onScreenClosed() {
+        clearAllSelectionData();
+        UiState.selectionRendered = false;
+    }
+
     public void updateOverlayPosition(IScreen screen) {
         if(screen.isAbstractContainerScreen()) {
-            Quartet<Integer, Integer, Integer, Integer> bounds = getOverlayBoundsForScreen(screen.getAsAbstractContainerScreen());
-//            System.out.println("ICalculatorOverlay bounds: " + bounds);
-            lastOverlayPosition = bounds;
-            mainFloatingPanel.setBounds(bounds.getA(), bounds.getB(), bounds.getC(), bounds.getD());
+            if(mainFloatingPanel != null) {
+                mainFloatingPanel.setPosition(0, 0);
+                mainFloatingPanel.layoutElements();
+
+                // Keep lastOverlayPosition in screen coordinates even while the overlay itself is
+                // hidden: the GUI manager buttons are placed relative to it and would otherwise
+                // use the stale design-space bounds from init() until the overlay is shown once.
+                OverlayViewport target = computeTargetViewport(screen.getAsAbstractContainerScreen());
+                lastOverlayPosition = new Quartet<>(target.getX(), target.getY(), target.getScreenWidth(), target.getScreenHeight());
+                if(!UiState.coinCalculatorOverlayActive || !viewportInitialized) {
+                    viewportY = target.getY();
+                    animatedDesignHeight = target.getDesignHeight();
+                    viewportInitialized = true;
+                }
+            }
         }
     }
 
@@ -563,9 +680,9 @@ public abstract class ICalculatorOverlay implements IOverlay {
         Objects.requireNonNull(SingletonInstances.COIN_VALUES.getReturnCoinSetter(ICoinValues.CoinTypes.SPUR)).accept(res.getOverpay());
     }
 
-    protected abstract boolean isSlotValidForSelection(ISlot slot);
+    protected abstract boolean isSlotValidForSelection(IAbstractContainerScreen<?> screen, ISlot slot);
 
-    public static void clearAllSelectionData() {
+    private void clearAllSelectionData() {
         UiState.selectionStartPointX = -1;
         UiState.selectionStartPointY = -1;
 
@@ -612,9 +729,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
     public abstract ISlot getRealInventorySlot(IAbstractContainerScreen<?> screen, int slotIndex);
 
     public void onScreenChange(IScreen screen) {
-        clearAllSelectionData();
-        UiState.selectionRendered = false;
-//        if(!(screen instanceof IAbstractContainerScreen<?>)) UiState.selectionModeActive = false;
+        onScreenClosed();
     }
 
 //    public void onScreenClose() {
@@ -655,6 +770,12 @@ public abstract class ICalculatorOverlay implements IOverlay {
 
         List<Integer> result = new ArrayList<>();
         for (ISlot slot : slots) {
+            // Only slots of the container the drag started in are part of the selection.
+            if (containerClass != null && !containerClass.equals(slot.getContainerClass())) continue;
+            // Armor, offhand, crafting, result and other non-storage slots never take part in it,
+            // even if the rectangle geometrically covers them.
+            if (!isSlotValidForSelection(screen, slot)) continue;
+
             int localX = getXApproximated(slot);
             int localY = getYApproximated(slot);
 
@@ -707,7 +828,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
         if (shouldRenderOnScreen(screenOrig)) {
             IAbstractContainerScreen<?> screen = screenOrig.getAsAbstractContainerScreen();
             ISlot slot = screen.getSlotUnderMouse();
-            if (isSlotValidForSelection(slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) {
+            if (isSlotValidForSelection(screen, slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) {
                 if (UiState.selectionModeActive) {
                     result = true;
                 }
@@ -724,9 +845,15 @@ public abstract class ICalculatorOverlay implements IOverlay {
         boolean result = false;
         if (shouldRenderOnScreen(screenOrig)) {
             IAbstractContainerScreen<?> screen = screenOrig.getAsAbstractContainerScreen();
-            if(mainFloatingPanel != null) mainFloatingPanel.onClick(mouseX, mouseY);
+            if(mainFloatingPanel != null) {
+                // The panel is drawn through the viewport transform, so screen coordinates have to
+                // be converted back to design space before hit testing.
+                if(viewport.containsScreenPoint(mouseX, mouseY)) {
+                    mainFloatingPanel.onClick(viewport.toDesignX(mouseX), viewport.toDesignY(mouseY));
+                }
+            }
             ISlot slot = screen.getSlotUnderMouse();
-            if(isSlotValidForSelection(slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) { // may change, dangerous a bit
+            if(isSlotValidForSelection(screen, slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) { // may change, dangerous a bit
                 if(UiState.selectionModeActive) {
 //                    event.setCanceled(true);
                     UiState.selectionRendered = true;
@@ -759,7 +886,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
             if(UiState.selectionModeActive) {
                 ISlot slot = screen.getSlotUnderMouse();
 //                if(slot != null) System.out.println(slot.getContainerSlot() + " " + slot.container.getClass().getSimpleName());
-                if(isSlotValidForSelection(slot) && isSelectionSlotTheSameType(slot)) {
+                if(isSlotValidForSelection(screen, slot) && isSelectionSlotTheSameType(slot)) {
 //                    event.setCanceled(true);
                     UiState.selectionEndPointX = mouseX;
                     UiState.selectionEndPointY = mouseY;
@@ -786,7 +913,11 @@ public abstract class ICalculatorOverlay implements IOverlay {
             if(UiState.selectionModeActive) {
                 UiState.selectionRendered = false;
                 ISlot slot = screen.getSlotUnderMouse();
-                if(!isSlotValidForSelection(slot) || !isSelectionSlotTheSameType(slot)) {
+                if(!isSlotValidForSelection(screen, slot) || !isSelectionSlotTheSameType(slot)) {
+                    if (UiState.selectionEndPointSlotIndex < 0) {
+                        // Released outside the grid without dragging: still count the clicked slot.
+                        UiState.selectionEndPointSlotIndex = UiState.selectionStartPointSlotIndex;
+                    }
                     updateSelectedValue(screen);
                     displaySelectedValue();
                     clearAllSelectionData();

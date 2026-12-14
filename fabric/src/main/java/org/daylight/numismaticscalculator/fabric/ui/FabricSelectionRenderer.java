@@ -1,7 +1,7 @@
 package org.daylight.numismaticscalculator.fabric.ui;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.daylight.numismaticscalculator.ModColors;
 import org.daylight.numismaticscalculator.UiState;
 import org.daylight.numismaticscalculator.fabric.mixins.HandledScreenAccessor;
@@ -12,10 +12,10 @@ import org.daylight.numismaticscalculator.replacements.SingletonInstances;
 import org.jetbrains.annotations.NotNull;
 
 public class FabricSelectionRenderer {
-    public static void renderSelection(@NotNull DrawContext g, HandledScreen<?> screen) {
+    public static void renderSelection(@NotNull GuiGraphics g, AbstractContainerScreen<?> screen) {
         IAbstractContainerScreen<?> veryAbstractContainerScreen = new FabricAbstractContainerScreen<>(screen);
 
-        if(UiState.selectionModeActive && UiState.selectionRendered && !UiState.selectionSlotValuesCoins.isEmpty() && !screen.getScreenHandler().slots.isEmpty()) {
+        if(UiState.selectionModeActive && UiState.selectionRendered && !UiState.selectionSlotValuesCoins.isEmpty() && !screen.getMenu().slots.isEmpty()) {
 //            System.out.println("Selection render");
             if(!(screen instanceof HandledScreenAccessor handledScreenAccessor)) return;
 //            System.out.println("handledScreenAccessor " + handledScreenAccessor.getGuiLeft() + " " + handledScreenAccessor.getGuiTop());

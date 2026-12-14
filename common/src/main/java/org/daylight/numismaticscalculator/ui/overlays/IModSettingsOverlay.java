@@ -5,6 +5,9 @@ import org.daylight.numismaticscalculator.ui.elements.*;
 import org.daylight.numismaticscalculator.util.tuples.Quartet;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public abstract class IModSettingsOverlay implements IOverlay {
     private UIPanel rootPanel;
 
@@ -20,7 +23,7 @@ public abstract class IModSettingsOverlay implements IOverlay {
         }
     }
 
-    private UIPanel createOptionRow(IComponent name, IConfigValue<?> value) {
+    private UIHorizontalLayout createOptionRow(IComponent name, IConfigValue<?> value) {
         IFont font = SingletonInstances.MINECRAFT_UTILS.getMinecraftFont();
         UIHorizontalLayout optionRow = new UIHorizontalLayout();
         optionRow.setPadding(5);
@@ -78,6 +81,7 @@ public abstract class IModSettingsOverlay implements IOverlay {
     protected abstract IBooleanConfigValue getConfigShowControlPanel(); // ConfigData.showControlPanel
     protected abstract IBooleanConfigValue getConfigOverlayAnimationEnabled(); // ConfigData.overlayAnimationEnabled
     protected abstract IIntConfigValue getConfigOverlayAnimationDuration(); // ConfigData.overlayAnimationDuration
+    protected abstract IBooleanConfigValue getConfigAdaptiveOverlayScale(); // ConfigData.adaptiveOverlayScale
 
     public void init(IModSettingsScreen screen) {
         if(rootPanel != null) return;
@@ -90,10 +94,24 @@ public abstract class IModSettingsOverlay implements IOverlay {
         verticalLayout.setOutlineColor(0xBBab8974);
         verticalLayout.setOutlineWidth(1);
 
-        verticalLayout.addElement(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.require_shift_for_total_tooltip"), getConfigRequireShiftForTotalTooltip()));
-        verticalLayout.addElement(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.show_control_buttons"), getConfigShowControlPanel()));
-        verticalLayout.addElement(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.overlay_animation_enabled"), getConfigOverlayAnimationEnabled()));
-        verticalLayout.addElement(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.overlay_shift_animation_duration"), getConfigOverlayAnimationDuration()));
+        List<UIHorizontalLayout> optionRows = new ArrayList<>();
+        optionRows.add(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.require_shift_for_total_tooltip"), getConfigRequireShiftForTotalTooltip()));
+        optionRows.add(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.show_control_buttons"), getConfigShowControlPanel()));
+        optionRows.add(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.overlay_animation_enabled"), getConfigOverlayAnimationEnabled()));
+        optionRows.add(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.overlay_shift_animation_duration"), getConfigOverlayAnimationDuration()));
+        optionRows.add(createOptionRow(SingletonInstances.COMPONENTS.translatable("gui.numismaticscalculator.settings.option.adaptive_overlay_scale"), getConfigAdaptiveOverlayScale()));
+
+        // A horizontal row recalculates its own width from its content during layout, so a stretch
+        // alignment would be undone. Predict the common width up front (widest row / minWidth) and
+        // pin every row to it, so all rows share one right edge regardless of translation length.
+        int commonRowWidth = 0;
+        for (UIHorizontalLayout row : optionRows) {
+            commonRowWidth = Math.max(commonRowWidth, row.getPreferredWidth());
+        }
+        for (UIHorizontalLayout row : optionRows) {
+            row.setMinWidth(commonRowWidth);
+            verticalLayout.addElement(row);
+        }
 
         rootPanel.addElement(verticalLayout);
 

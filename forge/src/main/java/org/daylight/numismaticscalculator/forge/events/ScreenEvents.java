@@ -1,7 +1,9 @@
 package org.daylight.numismaticscalculator.forge.events;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraftforge.client.event.ContainerScreenEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -25,17 +27,40 @@ public class ScreenEvents {
 
     }
 
+    /**
+     * Container overlays must be drawn in the container foreground pass, which runs before the
+     * tooltip is rendered. ScreenEvent.Render.Post fires after tooltips in 1.20.1, so drawing there
+     * puts the overlay on top of item tooltips.
+     */
     @SubscribeEvent
-    public void onScreenRender(ScreenEvent.Render.Post event) {
+    public void onContainerScreenForeground(ContainerScreenEvent.Render.Foreground event) {
         IGuiGraphics abstractGraphics = new ForgeGuiGraphics(event.getGuiGraphics());
-        IScreen abstractScreen = new ForgeScreen(event.getScreen());
+        AbstractContainerScreen<?> screen = event.getContainerScreen();
+        float partialTick = Minecraft.getInstance().getFrameTime();
 
-        if (SingletonInstances.CALCULATOR_OVERLAY.shouldRenderOnScreen(abstractScreen)) {
-            SingletonInstances.CALCULATOR_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
-            ForgeSelectionRenderer.renderSelection(event.getGuiGraphics(), (AbstractContainerScreen<?>) event.getScreen());
+        // ContainerScreenEvent.Render.Foreground is fired while the pose is translated by
+        // (guiLeft, guiTop). Our overlays use absolute screen coordinates, so undo that shift.
+        var pose = event.getGuiGraphics().pose();
+        pose.pushPose();
+        pose.translate(-screen.getGuiLeft(), -screen.getGuiTop(), 0f);
+        try {
+            SingletonInstances.CALCULATOR_OVERLAY.render(abstractGraphics, partialTick, event.getMouseX(), event.getMouseY());
+            ForgeSelectionRenderer.renderSelection(event.getGuiGraphics(), screen);
+            SingletonInstances.GUI_MANAGER_OVERLAY.render(abstractGraphics, partialTick, event.getMouseX(), event.getMouseY());
+        } finally {
+            pose.popPose();
         }
-        SingletonInstances.GUI_MANAGER_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
-        SingletonInstances.MOD_SETTINGS_OVERLAY.render(abstractGraphics, event.getPartialTick(), event.getMouseX(), event.getMouseY());
+    }
+
+    /**
+     * The settings overlay is part of the screen background: drawing it right after the background
+     * keeps the screen title and the vanilla Back button on top of it instead of being covered.
+     */
+    @SubscribeEvent
+    public void onScreenBackgroundRendered(ScreenEvent.BackgroundRendered event) {
+        IGuiGraphics abstractGraphics = new ForgeGuiGraphics(event.getGuiGraphics());
+        SingletonInstances.MOD_SETTINGS_OVERLAY.render(abstractGraphics, 0f,
+                SingletonInstances.INPUT_UTILS.getMouseX(), SingletonInstances.INPUT_UTILS.getMouseY());
     }
 
     @SubscribeEvent
@@ -66,7 +91,7 @@ public class ScreenEvents {
 
     @SubscribeEvent
     public void onScreenClose(ScreenEvent.Closing event) {
-        SingletonInstances.CALCULATOR_OVERLAY.disableSelection();
+        SingletonInstances.CALCULATOR_OVERLAY.onScreenClosed();
     }
 
     @SubscribeEvent

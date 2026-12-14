@@ -24,6 +24,7 @@
   "gui.numismaticscalculator.settings.option.show_control_buttons": "Show Buttons in inventory",
   "gui.numismaticscalculator.settings.option.overlay_animation_enabled": "Use Overlay Shift Animation",
   "gui.numismaticscalculator.settings.option.overlay_shift_animation_duration": "Overlay Animation Duration",
+  "gui.numismaticscalculator.settings.option.adaptive_overlay_scale": "Auto-fit Overlay To The Inventory",
 
   "item.numismaticscalculator.coin.sun": "Sun",
   "item.numismaticscalculator.coin.crown": "Crown",

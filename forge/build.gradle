@@ -2,12 +2,6 @@ plugins {
     id 'com.github.johnrengelman.shadow'
 }
 
-loom {
-    forge {
-        mixinConfig "numismaticscalculator.mixins.json"
-    }
-}
-
 architectury {
     platformSetupLoomIde()
     forge()
@@ -28,10 +22,32 @@ configurations {
         canBeResolved = true
         canBeConsumed = false
     }
+    // Raw (unremapped) jars that are copied to run/mods for the Forge dev runtime.
+    devMods {
+        canBeResolved = true
+        canBeConsumed = false
+    }
 }
 
 repositories {
     maven { url = uri("https://maven.parchmentmc.org/") }
+    // Companion mod dependencies for the dev runtime (same repositories as Create Forge).
+    // Content filters keep these repositories from being queried for unrelated artifacts.
+    maven {
+        url = uri("https://api.modrinth.com/maven")
+        content { includeGroup "maven.modrinth" }
+    }
+    maven {
+        url = uri("https://maven.createmod.net")
+        content {
+            includeGroup "dev.engine-room.flywheel"
+            includeGroup "net.createmod.ponder"
+        }
+    }
+    maven {
+        url = uri("https://maven.ithundxr.dev/mirror")
+        content { includeGroup "com.tterrag.registrate" }
+    }
 }
 
 dependencies {
@@ -45,6 +61,36 @@ dependencies {
 
     common(project(path: ':common', configuration: 'namedElements')) { transitive false }
     shadowBundle project(path: ':common', configuration: 'transformProductionForge')
+
+    // Companion mods for runClient (dev only, remapped by Loom).
+    // Create 6.0.8 for MC 1.20.1 (Modrinth LNytGWDc) and Create: Numismatics 1.1.0+forge-mc1.20.1
+    // (Modrinth Jdbbtt0i). Loom strips JarJar metadata from remapped dependencies, so Create's
+    // embedded Flywheel, Ponder, Registrate and MixinExtras jars are declared explicitly here at
+    // the exact versions bundled in Create 6.0.8.
+    modRuntimeOnly "maven.modrinth:LNytGWDc:mc1.20.1-6.0.8"
+    modRuntimeOnly "maven.modrinth:Jdbbtt0i:1.1.0+forge-mc1.20.1"
+
+    modRuntimeOnly("dev.engine-room.flywheel:flywheel-forge-1.20.1:1.0.5") { transitive = false }
+    modRuntimeOnly("net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91") { transitive = false }
+    modRuntimeOnly("com.tterrag.registrate:Registrate:MC1.20-1.3.3") { transitive = false }
+    // MixinExtras Forge is a mapping-independent JarJar wrapper around MixinExtras core. Loom strips the
+    // JarJar metadata from remapped classpath mods, so keep this raw jar in run/mods where Forge's
+    // JarJar loader can resolve its embedded MixinExtras core jar.
+    devMods "io.github.llamalad7:mixinextras-forge:0.5.3"
+}
+
+// Copies raw dev-only mods (see devMods configuration) into forge/run/mods before launching.
+tasks.register('syncDevMods', Copy) {
+    doFirst {
+        // Drop previously synced versions of the same raw jar so Forge does not see duplicate mods.
+        delete fileTree('run/mods') { include 'mixinextras-forge-*.jar' }
+    }
+    from configurations.devMods
+    into file('run/mods')
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn 'syncDevMods'
 }
 
 processResources {

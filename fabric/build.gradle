@@ -26,16 +26,82 @@ configurations {
 
 repositories {
     maven { url "https://maven.terraformersmc.com/" } // ModMenu
+    // Companion mod dependencies for the dev runtime (same repositories as Create Fabric).
+    // Content filters keep these repositories from being queried for unrelated artifacts.
+    maven {
+        url "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+    maven {
+        url "https://maven.createmod.net"
+        content {
+            includeGroup "dev.engine-room.flywheel"
+            includeGroup "net.createmod.ponder"
+        }
+    }
+    maven {
+        url "https://mvn.devos.one/snapshots"
+        content {
+            includeGroup "com.tterrag.registrate_fabric"
+            includeGroup "io.github.tropheusj"
+        }
+    }
+    maven {
+        url "https://mvn.devos.one/releases"
+        content { includeGroup "io.github.fabricators_of_create.Porting-Lib" }
+    }
+    maven {
+        url "https://raw.githubusercontent.com/Fuzss/modresources/main/maven"
+        content { includeGroup "fuzs.forgeconfigapiport" }
+    }
+    maven {
+        url "https://maven.jamieswhiteshirt.com/libs-release"
+        content { includeGroup "com.jamieswhiteshirt" }
+    }
 }
 
 dependencies {
 //    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-    mappings "net.fabricmc:yarn:${rootProject.yarn_mappings}:v2"
+    mappings loom.officialMojangMappings()
 
     modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
     modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
 
     modImplementation("com.terraformersmc:modmenu:7.2.2")
+
+    // Companion mods for runClient (dev only, remapped by Loom).
+    // Create Fabric 6.0.8.1 (Modrinth Xbc0uyRg) depends on Create: Numismatics 1.1.0+fabric-mc1.20.1 (Modrinth Jdbbtt0i).
+    // Loom strips nested-jar metadata from remapped dependencies, so every jar-in-jar dependency of Create
+    // is declared explicitly here at the exact versions embedded in Create Fabric 6.0.8.1. Transitivity is
+    // disabled to avoid pulling old Porting Lib / MixinExtras versions from upstream POMs.
+    modRuntimeOnly "maven.modrinth:Xbc0uyRg:6.0.8.1+build.1744-mc1.20.1"
+    modRuntimeOnly "maven.modrinth:Jdbbtt0i:1.1.0+fabric-mc1.20.1"
+    // Numismatics embeds MixinExtras 0.5.3; Fabric Loader only provides 0.5.0 and Loom strips the nested jar.
+    modRuntimeOnly("io.github.llamalad7:mixinextras-fabric:0.5.3") { transitive = false }
+
+    modRuntimeOnly("dev.engine-room.flywheel:flywheel-fabric-1.20.1:1.0.5-264") { transitive = false }
+    modRuntimeOnly("net.createmod.ponder:Ponder-Fabric-1.20.1:1.0.91") { transitive = false }
+    modRuntimeOnly("com.tterrag.registrate_fabric:Registrate:1.3.79-MC1.20.1") { transitive = false }
+    modRuntimeOnly("io.github.tropheusj:milk-lib:1.2.60") { transitive = false }
+    modRuntimeOnly("io.github.tropheusj:dripstone-fluid-lib:3.0.2") { transitive = false }
+    modRuntimeOnly("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:8.0.0") { transitive = false }
+    modRuntimeOnly("com.jamieswhiteshirt:reach-entity-attributes:2.4.0") { transitive = false }
+
+    // Porting Lib modules bundled by Create Fabric (transitive closure, all 2.3.13+1.20.1).
+    [
+            "accessors", "attributes", "base", "brewing", "client_events", "common", "config",
+            "core", "data", "entity", "extensions", "fluids", "gui_utils", "lazy_registration",
+            "mixin_extensions", "model_generators", "model_loader", "model_materials", "models",
+            "networking", "obj_loader", "tags", "tool_actions", "transfer", "utility"
+    ].each { module ->
+        modRuntimeOnly("io.github.fabricators_of_create.Porting-Lib:${module}:2.3.13+1.20.1") { transitive = false }
+    }
+
+    // Plain libraries embedded in the companion mods (not mods themselves).
+    runtimeOnly "com.electronwill.night-config:core:3.6.3"
+    runtimeOnly "com.electronwill.night-config:toml:3.6.3"
+    runtimeOnly "com.google.code.findbugs:jsr305:3.0.2"
+    runtimeOnly "javax.annotation:javax.annotation-api:1.3.2"
 
     common(project(path: ':common', configuration: 'namedElements')) { transitive false }
     shadowBundle project(path: ':common', configuration: 'transformProductionFabric')

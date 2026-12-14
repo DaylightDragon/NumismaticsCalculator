@@ -25,5 +25,10 @@ public class FabricModSettingsOverlay extends IModSettingsOverlay {
     protected IIntConfigValue getConfigOverlayAnimationDuration() {
         return ConfigHandler.overlayAnimationDuration;
     }
+
+    @Override
+    protected IBooleanConfigValue getConfigAdaptiveOverlayScale() {
+        return ConfigHandler.adaptiveOverlayScale;
+    }
 }
 

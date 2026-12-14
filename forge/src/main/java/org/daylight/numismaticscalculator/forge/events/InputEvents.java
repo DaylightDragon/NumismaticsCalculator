@@ -65,7 +65,7 @@ public class InputEvents {
                 double dx = mouseX - lastMouseX;
                 double dy = mouseY - lastMouseY;
 //                System.out.println("Mouse dragging detected: dx=" + dx + ", dy=" + dy);
-                SingletonInstances.CALCULATOR_OVERLAY.onMouseDrag(getMouseX(), getMouseX(), 0, new ForgeScreen(Minecraft.getInstance().screen));
+                SingletonInstances.CALCULATOR_OVERLAY.onMouseDrag(getMouseX(), getMouseY(), 0, new ForgeScreen(Minecraft.getInstance().screen));
             }
         }
 
@@ -88,7 +88,6 @@ public class InputEvents {
     }
 
     private static void onWindowResized(int width, int height) {
-        if(SingletonInstances.CALCULATOR_OVERLAY != null) SingletonInstances.CALCULATOR_OVERLAY.replacePositionAnimationData();
     }
 
 //    @SubscribeEvent

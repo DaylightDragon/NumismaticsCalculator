@@ -1,16 +1,17 @@
 package org.daylight.numismaticscalculator.fabric.replacements.api;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.daylight.numismaticscalculator.replacements.IComponent;
 import org.daylight.numismaticscalculator.replacements.IMutableComponent;
 
 public class FabricComponent implements IComponent {
-    private Text delegate;
-    public FabricComponent(Text delegate) {
+    private final Component delegate;
+
+    public FabricComponent(Component delegate) {
         this.delegate = delegate;
     }
 
-    public Text getDelegate() {
+    public Component getDelegate() {
         return delegate;
     }
 
@@ -26,21 +27,21 @@ public class FabricComponent implements IComponent {
 
     @Override
     public IMutableComponent empty() {
-        return new FabricMutableComponent(Text.empty());
+        return new FabricMutableComponent(Component.empty());
     }
 
     @Override
     public IMutableComponent literal(String text) {
-        return new FabricMutableComponent(Text.literal(text));
+        return new FabricMutableComponent(Component.literal(text));
     }
 
     @Override
     public IMutableComponent translatable(String key) {
-        return new FabricMutableComponent(Text.translatable(key));
+        return new FabricMutableComponent(Component.translatable(key));
     }
 
     @Override
     public IMutableComponent translatable(String key, Object... args) {
-        return new FabricMutableComponent(Text.translatable(key, args));
+        return new FabricMutableComponent(Component.translatable(key, args));
     }
 }

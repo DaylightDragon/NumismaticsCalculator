@@ -7,4 +7,5 @@ public class ConfigData {
     public static ForgeConfigSpec.BooleanValue showControlPanel;
     public static ForgeConfigSpec.BooleanValue overlayAnimationEnabled;
     public static ForgeConfigSpec.IntValue overlayAnimationDuration;
+    public static ForgeConfigSpec.BooleanValue adaptiveOverlayScale;
 }

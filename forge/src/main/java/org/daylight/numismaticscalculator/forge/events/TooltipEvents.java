@@ -27,9 +27,11 @@ public class TooltipEvents {
         Integer value = ForgeCoinValues.ITEM_TO_VALUE.get(stack.getItem());
         if (value != null && value > 0) {
             if(!Screen.hasShiftDown() && ConfigData.requireShiftForTotalTooltip.get()) {
-                event.getToolTip().add(holdShiftHintComponent);
+                // Never add a blank line if the translation is missing/empty (e.g. overridden by a resource pack).
+                if(!holdShiftHintComponent.getString().isBlank()) event.getToolTip().add(holdShiftHintComponent);
             } else {
                 Component newLine = Component.translatable("item.numismaticscalculator.coin.tooltip.total_value.active", value * stack.getCount());
+                if(newLine.getString().isBlank()) return;
 
                 List<Component> tooltip = event.getToolTip();
 
