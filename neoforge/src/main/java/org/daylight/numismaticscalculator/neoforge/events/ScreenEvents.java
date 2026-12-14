@@ -63,7 +63,7 @@ public class ScreenEvents {
 
     @SubscribeEvent
     public void onScreenClose(ScreenEvent.Closing event) {
-        SingletonInstances.CALCULATOR_OVERLAY.disableSelection();
+        SingletonInstances.CALCULATOR_OVERLAY.onScreenClosed();
     }
 
     @SubscribeEvent

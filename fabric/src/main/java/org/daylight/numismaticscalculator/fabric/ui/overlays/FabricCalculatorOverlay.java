@@ -4,10 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import org.daylight.numismaticscalculator.UiState;
 import org.daylight.numismaticscalculator.fabric.config.ConfigHandler;
@@ -70,13 +70,28 @@ public class FabricCalculatorOverlay extends ICalculatorOverlay {
     }
 
     @Override
-    protected boolean isSlotValidForSelection(ISlot slotOrig) {
+    protected boolean isSlotValidForSelection(IAbstractContainerScreen<?> screenOrig, ISlot slotOrig) {
         if(slotOrig == null) return false;
-        if(!(slotOrig instanceof FabricSlot fabricSlot)) throw new IllegalArgumentException();
+        if(!(slotOrig instanceof FabricSlot fabricSlot)) return false;
         Slot slot = fabricSlot.getDelegate();
         if(slot == null) return false;
-        if(!(slot.container instanceof Inventory || slot.container instanceof SimpleContainer)) return false;
-        if(slot.container instanceof Inventory && slot.index >= ((Inventory) slot.container).items.size()) return false;
+
+        // Player inventory: only main inventory (0-26) and hotbar (27-35); skip armor (36-39) and offhand (40).
+        if(slot.container instanceof Inventory) {
+            return slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 36;
+        }
+
+        // Crafting grids and their result slots are not storage.
+        if(slot.container instanceof CraftingContainer || slot.container instanceof ResultContainer) return false;
+
+        // Creative item palette and trash slot use a SimpleContainer too, but they are not real storage.
+        if(screenOrig instanceof FabricAbstractContainerScreen<?> abstractScreen
+                && abstractScreen.getDelegate() instanceof CreativeModeInventoryScreen) {
+            return false;
+        }
+
+        // Anything else (chests, barrels, shulkers, hoppers, machines, custom backpack containers)
+        // is allowed, so modded grids of any width work; selection is done by slot coordinates.
         return true;
     }
 
@@ -95,47 +110,30 @@ public class FabricCalculatorOverlay extends ICalculatorOverlay {
         return slots;
     }
 
+    /**
+     * Slot identity used by the selection is the position in the menu's slot list. It is unique for
+     * every slot in a screen regardless of how many containers of the same type it has, and does
+     * not depend on grid width or slot ordering.
+     */
     @Override
     public int getRealSlotIndex(IAbstractContainerScreen<?> screenOrig, ISlot slotOrig, Class<?> overwriteTargetClass) {
-        if(!(screenOrig instanceof FabricAbstractContainerScreen<?> forgeAbstractContainerScreen)) throw new IllegalArgumentException();
-        AbstractContainerScreen<?> screen = forgeAbstractContainerScreen.getDelegate();
+        if(!(screenOrig instanceof FabricAbstractContainerScreen<?> abstractScreen)) throw new IllegalArgumentException();
+        AbstractContainerScreen<?> screen = abstractScreen.getDelegate();
 
-        if(!(slotOrig instanceof FabricSlot forgeSlot)) throw new IllegalArgumentException();
-        Slot slot = forgeSlot.getDelegate();
-
-        Class<?> targetContainerClass = UiState.selectionContainerClass;
-        if(overwriteTargetClass != null) targetContainerClass = overwriteTargetClass;
-        if(targetContainerClass == null) {
-            if(screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen) targetContainerClass = Inventory.class;
-        }
-
-        for (Slot menuSlot : screen.getMenu().slots) {
-            if (menuSlot.container.getClass().equals(targetContainerClass) && menuSlot.index == slot.index) {
-                return menuSlot.index;
-            }
-        }
-
-//        System.out.println("returning default");
-
+        if(!(slotOrig instanceof FabricSlot fabricSlot)) return -1;
+        Slot slot = fabricSlot.getDelegate();
+        if(slot == null) return -1;
         return screen.getMenu().slots.indexOf(slot);
     }
 
     @Override
     public ISlot getRealInventorySlot(IAbstractContainerScreen<?> screenOrig, int slotIndex) {
-        if(!(screenOrig instanceof FabricAbstractContainerScreen<?> forgeAbstractContainerScreen)) throw new IllegalArgumentException();
-        AbstractContainerScreen<?> screen = forgeAbstractContainerScreen.getDelegate();
+        if(!(screenOrig instanceof FabricAbstractContainerScreen<?> abstractScreen)) throw new IllegalArgumentException();
+        AbstractContainerScreen<?> screen = abstractScreen.getDelegate();
 
-        for (Slot slot : screen.getMenu().slots) {
-            if (slot.container.getClass().equals(UiState.selectionContainerClass) && slot.index == slotIndex) {
-                return new FabricSlot(slot);
-            }
-        }
-
-        try {
-            return new FabricSlot(screen.getMenu().getSlot(slotIndex));
-        } catch (IndexOutOfBoundsException e) {
-            return null;
-        }
+        List<Slot> slots = screen.getMenu().slots;
+        if(slotIndex < 0 || slotIndex >= slots.size()) return null;
+        return new FabricSlot(slots.get(slotIndex));
     }
 
     @Override

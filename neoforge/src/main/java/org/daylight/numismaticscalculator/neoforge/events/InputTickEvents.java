@@ -34,7 +34,7 @@ public class InputTickEvents {
                 double dx = mouseX - InputEvents.lastMouseX;
                 double dy = mouseY - InputEvents.lastMouseY;
 //                System.out.println("Mouse dragging detected: dx=" + dx + ", dy=" + dy);
-                SingletonInstances.CALCULATOR_OVERLAY.onMouseDrag(InputEvents.getMouseX(), InputEvents.getMouseX(), 0, new NeoForgeScreen(Minecraft.getInstance().screen));
+                SingletonInstances.CALCULATOR_OVERLAY.onMouseDrag(InputEvents.getMouseX(), InputEvents.getMouseY(), 0, new NeoForgeScreen(Minecraft.getInstance().screen));
             }
         }
 

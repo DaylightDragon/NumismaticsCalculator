@@ -70,3 +70,81 @@ shadowJar {
 remapJar {
     input.set shadowJar.archiveFile
 }
+
+// ---------------------------------------------------------------------------------------------
+// Companion mods for runClient (Create + Create: Numismatics).
+//
+// These are intentionally NOT Gradle dependencies: they are ready-made jars that the NeoForge
+// loader discovers in ./run/mods in dev, exactly like in a normal modpack ({@code ModsFolderLocator}
+// reads {@code gameDir/mods}). Create bundles Flywheel, Ponder and Registrate via JarJar, and
+// Create: Numismatics only needs Create, so two jars are the whole dependency tree - no Maven
+// repositories, no transitive resolution, no remapping.
+//
+// Versions are the newest pair compatible with rootProject.neoforge_version (21.1.200):
+//   Create 6.0.8           requires NeoForge [21.1.200,)  (Modrinth project LNytGWDc, author Simibubi/Creators-of-Create)
+//   Create: Numismatics 1.0.19  requires NeoForge [21.1.200,) and Create [6.0.7,6.1.0)  (Modrinth project Jdbbtt0i, Layers-of-Railways)
+// Files are verified by SHA-1 against the hashes from the Modrinth API.
+// ---------------------------------------------------------------------------------------------
+def devRuntimeMods = [
+        [
+                file: 'create-1.21.1-6.0.8.jar',
+                url : 'https://cdn.modrinth.com/data/LNytGWDc/versions/88L641Un/create-1.21.1-6.0.8.jar',
+                sha1: 'eee603ac7b083c9cd3a8ded4d4e3ed1a9a836f96',
+        ],
+        [
+                file: 'CreateNumismatics-1.0.19+neoforge-mc1.21.1.jar',
+                url : 'https://cdn.modrinth.com/data/Jdbbtt0i/versions/KMFhYqZ9/CreateNumismatics-1.0.19%2Bneoforge-mc1.21.1.jar',
+                sha1: 'cfc4b7dd2b715658b513671df871a394ee67cd01',
+        ],
+]
+
+def devModsDir = layout.projectDirectory.dir('run/mods')
+
+static String sha1Of(File file) {
+    def md = java.security.MessageDigest.getInstance('SHA-1')
+    file.withInputStream { input ->
+        byte[] buffer = new byte[8192]
+        int read
+        while ((read = input.read(buffer)) != -1) md.update(buffer, 0, read)
+    }
+    return md.digest().collect { String.format('%02x', it) }.join()
+}
+
+def fetchDevMods = tasks.register('fetchDevMods') {
+    group = 'loom'
+    description = 'Downloads the Create + Create: Numismatics jars into run/mods and verifies their SHA-1.'
+    outputs.files(devRuntimeMods.collect { devModsDir.file(it.file) })
+
+    doLast {
+        def dir = devModsDir.asFile
+        dir.mkdirs()
+        devRuntimeMods.each { mod ->
+            def out = new File(dir, mod.file)
+            def expected = mod.sha1.toLowerCase()
+            if (out.exists() && sha1Of(out) == expected) {
+                logger.lifecycle("[dev-mods] OK ${mod.file}")
+                return
+            }
+            logger.lifecycle("[dev-mods] Downloading ${mod.url}")
+            def tmp = new File(dir, mod.file + '.part')
+            tmp.delete()
+            def conn = new URL(mod.url).openConnection()
+            conn.setRequestProperty('User-Agent', 'numismaticscalculator-gradle-devmods')
+            conn.connectTimeout = 30000
+            conn.readTimeout = 180000
+            tmp.withOutputStream { os -> conn.inputStream.withCloseable { it.transferTo(os) } }
+            def actual = sha1Of(tmp)
+            if (actual != expected) {
+                tmp.delete()
+                throw new GradleException("[dev-mods] SHA-1 mismatch for ${mod.file}: got ${actual}, expected ${expected}")
+            }
+            if (out.exists()) out.delete()
+            if (!tmp.renameTo(out)) throw new GradleException("[dev-mods] Could not move ${tmp} to ${out}")
+            logger.lifecycle("[dev-mods] Downloaded ${mod.file}")
+        }
+    }
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn fetchDevMods
+}

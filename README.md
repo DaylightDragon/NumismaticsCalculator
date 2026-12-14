@@ -108,6 +108,23 @@ Feel free to let me known if you encounter any.
 - Make sure the bar on the bottom right disappeared after loading everything  
 - In `Gradle` tasks now use `neoforge / fabric -> Tasks -> loom -> runClient` and to run the game and `neoforge / fabric -> Tasks -> build -> build` to create a jar in `/(neoforge/fabric)/build/libs/<...>.jar`.
 
+## Dev Runtime Dependencies (Create: Numismatics)
+
+The mod has no compile-time dependency on Create or Create: Numismatics, but running `neoforge:runClient` without them means there are no coins to test with. The companion mods are **not** Gradle dependencies: ready-made jars are placed into `neoforge/run/mods/`, where the NeoForge loader picks them up in dev just like a normal modpack does (`ModsFolderLocator` scans `gameDir/mods`). No Maven repositories, no remapping, no transitive dependencies.
+
+`neoforge:runClient` depends on the `neoforge:fetchDevMods` task, which downloads the jars from the official Modrinth CDN if they are missing and verifies their SHA-1. The same jars can be downloaded manually and dropped into `neoforge/run/mods/`:
+
+| Jar | Version | Source (official) | Required by |
+|---|---|---|---|
+| `create-1.21.1-6.0.8.jar` | Create 6.0.8 | [Modrinth `create`](https://modrinth.com/mod/create) (project `LNytGWDc`) | Create: Numismatics |
+| `CreateNumismatics-1.0.19+neoforge-mc1.21.1.jar` | Create: Numismatics 1.0.19 | [Modrinth `numismatics`](https://modrinth.com/mod/numismatics) (project `Jdbbtt0i`) | — |
+
+Notes:
+- Create's jar already bundles **Flywheel**, **Ponder** and **Registrate** via JarJar, so those are not downloaded separately.
+- These exact versions are the newest ones compatible with `neoforge_version=21.1.200`. Numismatics 1.0.19 requires NeoForge `[21.1.200,)` and Create `[6.0.7,6.1.0)`; Create 6.0.8 requires NeoForge `[21.1.200,)`. Newer pairs (Numismatics 1.0.20 / Create 6.0.9 need NeoForge 21.1.206+; Numismatics 1.1.0 / Create 6.0.10 need NeoForge 21.1.219/228+) would require bumping `neoforge_version`.
+- **Fabric 1.21.1 has no Create: Numismatics release**, so Fabric dev runs have no coins; UI-only testing works there.
+- For 1.20.1 (Forge / Fabric) the same approach applies in the future with `CreateNumismatics-<version>+forge-mc1.20.1.jar` / `+fabric-mc1.20.1.jar` and the matching Create 1.20.1 jar. Fabric needs extra care because its dev runtime uses yarn names, so a production jar cannot just be dropped into the mods folder without remapping.
+
 ## Extra notes:
 
 The final version (Architectury branch **1.21.1**) of the project has been using **Temurin JDK 21 with default language level**.  

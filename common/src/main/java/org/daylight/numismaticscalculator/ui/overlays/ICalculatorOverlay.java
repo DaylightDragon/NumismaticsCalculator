@@ -480,7 +480,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
                 updatedInternalValues = true;
             }
         });
-        UIButton selectSwitchBtn = new UIButton(Component.translatable("gui.numismaticscalculator.overlay.sumpage.select_btn"), font, fontScaleButton, () -> {
+        selectSwitchBtn = new UIButton(Component.translatable("gui.numismaticscalculator.overlay.sumpage.select_btn"), font, fontScaleButton, () -> {
 //            System.out.println("Selecting...");
             UiState.selectionModeActive = !UiState.selectionModeActive;
             if(!UiState.selectionModeActive) {
@@ -601,6 +601,15 @@ public abstract class ICalculatorOverlay implements IOverlay {
         UiState.selectionModeActive = false;
     }
 
+    /**
+     * Called when a container screen is closed. The selection mode itself stays enabled so the
+     * player can keep using it in the next inventory; only the transient drag state is dropped.
+     */
+    public void onScreenClosed() {
+        clearAllSelectionData();
+        UiState.selectionRendered = false;
+    }
+
     public void updateOverlayPosition(IScreen screen) {
         if(screen.isAbstractContainerScreen()) {
             if(mainFloatingPanel != null) {
@@ -661,7 +670,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
         Objects.requireNonNull(SingletonInstances.COIN_VALUES.getReturnCoinSetter(ICoinValues.CoinTypes.SPUR)).accept(res.getOverpay());
     }
 
-    protected abstract boolean isSlotValidForSelection(ISlot slot);
+    protected abstract boolean isSlotValidForSelection(IAbstractContainerScreen<?> screen, ISlot slot);
 
     private void clearAllSelectionData() {
         UiState.selectionStartPointX = -1;
@@ -710,9 +719,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
     public abstract ISlot getRealInventorySlot(IAbstractContainerScreen<?> screen, int slotIndex);
 
     public void onScreenChange(IScreen screen) {
-        clearAllSelectionData();
-        UiState.selectionRendered = false;
-//        if(!(screen instanceof IAbstractContainerScreen<?>)) UiState.selectionModeActive = false;
+        onScreenClosed();
     }
 
 //    public void onScreenClose() {
@@ -753,6 +760,9 @@ public abstract class ICalculatorOverlay implements IOverlay {
 
         List<Integer> result = new ArrayList<>();
         for (ISlot slot : slots) {
+            // Only slots of the container the drag started in are part of the selection.
+            if (containerClass != null && !containerClass.equals(slot.getContainerClass())) continue;
+
             int localX = getXApproximated(slot);
             int localY = getYApproximated(slot);
 
@@ -805,7 +815,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
         if (shouldRenderOnScreen(screenOrig)) {
             IAbstractContainerScreen<?> screen = screenOrig.getAsAbstractContainerScreen();
             ISlot slot = screen.getSlotUnderMouse();
-            if (isSlotValidForSelection(slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) {
+            if (isSlotValidForSelection(screen, slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) {
                 if (UiState.selectionModeActive) {
                     result = true;
                 }
@@ -830,7 +840,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
                 }
             }
             ISlot slot = screen.getSlotUnderMouse();
-            if(isSlotValidForSelection(slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) { // may change, dangerous a bit
+            if(isSlotValidForSelection(screen, slot) && pagesStackPanel.getActiveIndex() == 0 && UiState.coinCalculatorOverlayActive) { // may change, dangerous a bit
                 if(UiState.selectionModeActive) {
 //                    event.setCanceled(true);
                     UiState.selectionRendered = true;
@@ -863,7 +873,7 @@ public abstract class ICalculatorOverlay implements IOverlay {
             if(UiState.selectionModeActive) {
                 ISlot slot = screen.getSlotUnderMouse();
 //                if(slot != null) System.out.println(slot.getContainerSlot() + " " + slot.container.getClass().getSimpleName());
-                if(isSlotValidForSelection(slot) && isSelectionSlotTheSameType(slot)) {
+                if(isSlotValidForSelection(screen, slot) && isSelectionSlotTheSameType(slot)) {
 //                    event.setCanceled(true);
                     UiState.selectionEndPointX = mouseX;
                     UiState.selectionEndPointY = mouseY;
@@ -890,7 +900,11 @@ public abstract class ICalculatorOverlay implements IOverlay {
             if(UiState.selectionModeActive) {
                 UiState.selectionRendered = false;
                 ISlot slot = screen.getSlotUnderMouse();
-                if(!isSlotValidForSelection(slot) || !isSelectionSlotTheSameType(slot)) {
+                if(!isSlotValidForSelection(screen, slot) || !isSelectionSlotTheSameType(slot)) {
+                    if (UiState.selectionEndPointSlotIndex < 0) {
+                        // Released outside the grid without dragging: still count the clicked slot.
+                        UiState.selectionEndPointSlotIndex = UiState.selectionStartPointSlotIndex;
+                    }
                     updateSelectedValue(screen);
                     displaySelectedValue();
                     clearAllSelectionData();

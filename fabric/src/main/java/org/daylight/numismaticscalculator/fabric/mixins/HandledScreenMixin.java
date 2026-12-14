@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HandledScreenMixin { // doesn't need a mixin in forge
     @Inject(method = "onClose", at=@At("HEAD"))
     public void close(CallbackInfo ci) {
-        SingletonInstances.CALCULATOR_OVERLAY.disableSelection();
+        SingletonInstances.CALCULATOR_OVERLAY.onScreenClosed();
     }
 }
