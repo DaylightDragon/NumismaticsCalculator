@@ -27,4 +27,9 @@ public class ForgeModSettingsOverlay extends IModSettingsOverlay {
     protected IIntConfigValue getConfigOverlayAnimationDuration() {
         return new ForgeIntConfigValue(ConfigData.overlayAnimationDuration);
     }
+
+    @Override
+    protected IBooleanConfigValue getConfigAdaptiveOverlayScale() {
+        return new ForgeBooleanConfigValue(ConfigData.adaptiveOverlayScale);
+    }
 }

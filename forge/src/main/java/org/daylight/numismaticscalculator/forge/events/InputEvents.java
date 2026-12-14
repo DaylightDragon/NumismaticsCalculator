@@ -88,7 +88,6 @@ public class InputEvents {
     }
 
     private static void onWindowResized(int width, int height) {
-        if(SingletonInstances.CALCULATOR_OVERLAY != null) SingletonInstances.CALCULATOR_OVERLAY.replacePositionAnimationData();
     }
 
 //    @SubscribeEvent

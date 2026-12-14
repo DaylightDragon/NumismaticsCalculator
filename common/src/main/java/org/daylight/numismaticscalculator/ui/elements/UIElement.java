@@ -60,6 +60,15 @@ public abstract class UIElement {
     public abstract int getPreferredWidth();
     public abstract int getPreferredHeight();
 
+    /**
+     * Preferred height with every child taken into account, even disabled ones.
+     * Used to measure how big a container can get so an overlay does not change its scale
+     * depending on which page or which rows are currently visible.
+     */
+    public int getMaxPreferredHeight() {
+        return getPreferredHeight();
+    }
+
     public int getX() {
         return x;
     }

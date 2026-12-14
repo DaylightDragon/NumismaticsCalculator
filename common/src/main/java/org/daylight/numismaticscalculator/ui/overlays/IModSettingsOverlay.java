@@ -80,6 +80,7 @@ public abstract class IModSettingsOverlay implements IOverlay {
     protected abstract IBooleanConfigValue getConfigShowControlPanel(); // ConfigData.showControlPanel
     protected abstract IBooleanConfigValue getConfigOverlayAnimationEnabled(); // ConfigData.overlayAnimationEnabled
     protected abstract IIntConfigValue getConfigOverlayAnimationDuration(); // ConfigData.overlayAnimationDuration
+    protected abstract IBooleanConfigValue getConfigAdaptiveOverlayScale(); // ConfigData.adaptiveOverlayScale
 
     public void init(IModSettingsScreen screen) {
         if(rootPanel != null) return;
@@ -96,6 +97,7 @@ public abstract class IModSettingsOverlay implements IOverlay {
         verticalLayout.addElement(createOptionRow(Component.translatable("gui.numismaticscalculator.settings.option.show_control_buttons"), getConfigShowControlPanel()));
         verticalLayout.addElement(createOptionRow(Component.translatable("gui.numismaticscalculator.settings.option.overlay_animation_enabled"), getConfigOverlayAnimationEnabled()));
         verticalLayout.addElement(createOptionRow(Component.translatable("gui.numismaticscalculator.settings.option.overlay_shift_animation_duration"), getConfigOverlayAnimationDuration()));
+        verticalLayout.addElement(createOptionRow(Component.translatable("gui.numismaticscalculator.settings.option.adaptive_overlay_scale"), getConfigAdaptiveOverlayScale()));
 
         rootPanel.addElement(verticalLayout);
 

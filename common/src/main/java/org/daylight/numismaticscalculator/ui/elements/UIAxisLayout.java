@@ -86,6 +86,24 @@ public abstract class UIAxisLayout extends UIPanel {
     }
 
     @Override
+    public int getMaxPreferredHeight() {
+        if (isVertical()) {
+            int totalHeight = getCorrectedPadding() * 2;
+            for (UIElement child : children) {
+                totalHeight += child.getMaxPreferredHeight() + getCorrectedSpacing();
+            }
+            if (!children.isEmpty()) totalHeight -= getCorrectedSpacing();
+            return clampHeight(totalHeight);
+        } else {
+            int maxHeight = 0;
+            for (UIElement child : children) {
+                maxHeight = Math.max(maxHeight, child.getMaxPreferredHeight());
+            }
+            return clampHeight(maxHeight + getCorrectedPadding() * 2);
+        }
+    }
+
+    @Override
     public void layoutElements() {
         super.layoutElements();
 

@@ -7,4 +7,5 @@ public class ConfigData {
     public static ModConfigSpec.BooleanValue showControlPanel;
     public static ModConfigSpec.BooleanValue overlayAnimationEnabled;
     public static ModConfigSpec.IntValue overlayAnimationDuration;
+    public static ModConfigSpec.BooleanValue adaptiveOverlayScale;
 }

@@ -52,4 +52,34 @@ public class NeoForgeGuiGraphics implements IGuiGraphics {
     public Object pose() {
         return delegate.pose();
     }
+
+    @Override
+    public void pushPose() {
+        delegate.pose().pushPose();
+    }
+
+    @Override
+    public void popPose() {
+        delegate.pose().popPose();
+    }
+
+    @Override
+    public void translate(double x, double y, double z) {
+        delegate.pose().translate((float) x, (float) y, (float) z);
+    }
+
+    @Override
+    public void scale(float x, float y, float z) {
+        delegate.pose().scale(x, y, z);
+    }
+
+    @Override
+    public void pushScissor(int x1, int y1, int x2, int y2) {
+        delegate.enableScissor(x1, y1, x2, y2);
+    }
+
+    @Override
+    public void popScissor() {
+        delegate.disableScissor();
+    }
 }

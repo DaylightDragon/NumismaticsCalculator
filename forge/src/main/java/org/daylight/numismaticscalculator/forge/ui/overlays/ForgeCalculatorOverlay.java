@@ -18,11 +18,9 @@ import org.daylight.numismaticscalculator.forge.replacements.api.ForgeSlot;
 import org.daylight.numismaticscalculator.forge.ui.ForgeSelectionRenderer;
 import org.daylight.numismaticscalculator.replacements.*;
 import org.daylight.numismaticscalculator.ui.overlays.ICalculatorOverlay;
-import org.daylight.numismaticscalculator.util.tuples.Quartet;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
@@ -42,11 +40,12 @@ public class ForgeCalculatorOverlay extends ICalculatorOverlay {
         if(!UiState.coinCalculatorOverlayActive) return;
         if (shouldRenderOnScreen(new ForgeScreen(Minecraft.getInstance().screen))) {
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) Minecraft.getInstance().screen;
+            IAbstractContainerScreen<?> abstractScreen = new ForgeAbstractContainerScreen<>(screen);
             if (mainFloatingPanel == null) {
-                init(new ForgeAbstractContainerScreen<>(screen));
+                init(abstractScreen);
             }
             ForgeSelectionRenderer.renderSelection(forgeGraphics.getDelegate(), screen);
-            runPositionAnimation(ConfigData.overlayAnimationDuration.get());
+            setPositionAnimationDuration(ConfigData.overlayAnimationDuration.get());
 
             if (mainFloatingPanel != null) {
                 Minecraft mc = Minecraft.getInstance();
@@ -55,31 +54,19 @@ public class ForgeCalculatorOverlay extends ICalculatorOverlay {
                 if (mouseY == null)
                     mouseY = (int) (mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getHeight());
 
-//            System.out.println("Rendering actual ui");
-//            RenderSystem.disableDepthTest();
-                if (mainFloatingPanel != null) mainFloatingPanel.render(guiGraphics, mouseX, mouseY, partialTick);
-//            RenderSystem.enableDepthTest();
+                renderPanel(guiGraphics, abstractScreen, mouseX, mouseY, partialTick);
             }
         }
     }
 
     @Override
-    public void replacePositionAnimationData() {
-        if(!ConfigData.overlayAnimationEnabled.get()) return;
-        if(Minecraft.getInstance().screen == null || !(Minecraft.getInstance().screen instanceof AbstractContainerScreen)) return;
+    protected boolean isAdaptiveScaleEnabled() {
+        return ConfigData.adaptiveOverlayScale.get();
+    }
 
-        Quartet<Integer, Integer, Integer, Integer> lastOverlayPosition = getOverlayBoundsForScreen(new ForgeAbstractContainerScreen<>((AbstractContainerScreen<?>) Minecraft.getInstance().screen));
-//        System.out.println(lastOverlayPosition + " " + mainFloatingPanel.getY());
-        if (lastOverlayPosition != null && lastOverlayPosition.getB() != mainFloatingPanel.getY()) {
-            positionAnimationStartY = mainFloatingPanel.getY();
-            positionAnimationEndY = lastOverlayPosition.getB();
-            positionAnimationActive = true;
-            positionAnimationStartTime = Calendar.getInstance().getTimeInMillis();
-//            System.out.println("start");
-
-//            System.out.println("Start: " + positionAnimationStartY);
-//            System.out.println("End: " + positionAnimationEndY);
-        }
+    @Override
+    protected boolean isPositionAnimationEnabled() {
+        return ConfigData.overlayAnimationEnabled.get();
     }
 
     @Override

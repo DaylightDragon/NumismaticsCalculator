@@ -45,4 +45,14 @@ public class UIStackLayout extends UIVerticalLayout {
     public int getActiveIndex() {
         return activeIndex;
     }
+
+    /** The stack only ever shows one page, so its max height is the tallest page, not their sum. */
+    @Override
+    public int getMaxPreferredHeight() {
+        int maxHeight = 0;
+        for (UIElement child : children) {
+            maxHeight = Math.max(maxHeight, child.getMaxPreferredHeight());
+        }
+        return clampHeight(maxHeight + getCorrectedPadding() * 2);
+    }
 }

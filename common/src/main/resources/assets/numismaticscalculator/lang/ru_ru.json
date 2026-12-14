@@ -25,6 +25,7 @@
   "gui.numismaticscalculator.settings.option.show_control_buttons": "Показывать кнопки в инвентаре",
   "gui.numismaticscalculator.settings.option.overlay_animation_enabled": "Использовать анимацию движения меню калькулятора",
   "gui.numismaticscalculator.settings.option.overlay_shift_animation_duration": "Длительность анимации меню",
+  "gui.numismaticscalculator.settings.option.adaptive_overlay_scale": "Автоматически вписывать меню рядом с инвентарём",
 
   "item.numismaticscalculator.coin.sun": "Солнышко",
   "item.numismaticscalculator.coin.crown": "Коронка",

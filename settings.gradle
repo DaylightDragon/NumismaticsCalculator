@@ -11,5 +11,11 @@ rootProject.name = 'numismaticscalculator'
 
 include 'common'
 include 'fabric'
-include 'forge'
 include 'neoforge'
+
+// The `forge` module is intentionally not part of the 1.21.1 build: it still targets the 1.20.1
+// Forge API (RegisterGuiOverlaysEvent, ForgeGui, IGuiOverlay, ResourceLocation(String), ...),
+// which no longer exists in Forge 1.21.1. Legacy Forge support lives on the `architectury/1.20.1`
+// branch. To bring it back, port the module first, then re-add `include 'forge'` here and add
+// `forge` to `enabled_platforms` in gradle.properties.
+// include 'forge'

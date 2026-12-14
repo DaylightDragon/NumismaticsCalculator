@@ -27,4 +27,9 @@ public class NeoForgeModSettingsOverlay extends IModSettingsOverlay {
     protected IIntConfigValue getConfigOverlayAnimationDuration() {
         return new NeoForgeIntConfigValue(ConfigData.overlayAnimationDuration);
     }
+
+    @Override
+    protected IBooleanConfigValue getConfigAdaptiveOverlayScale() {
+        return new NeoForgeBooleanConfigValue(ConfigData.adaptiveOverlayScale);
+    }
 }

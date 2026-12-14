@@ -12,6 +12,7 @@ public class ConfigHandler {
     public static IBooleanConfigValue showControlPanel;
     public static IBooleanConfigValue overlayAnimationEnabled;
     public static IIntConfigValue overlayAnimationDuration;
+    public static IBooleanConfigValue adaptiveOverlayScale;
 
     public static void init() {
         CONFIG.load();
@@ -20,5 +21,6 @@ public class ConfigHandler {
         showControlPanel = new FabricBooleanConfigValue(CONFIG, "showControlPanel", true);
         overlayAnimationEnabled = new FabricBooleanConfigValue(CONFIG, "overlayAnimationEnabled", true);
         overlayAnimationDuration = new FabricIntegerConfigValue(CONFIG, "overlayAnimationDuration", 150);
+        adaptiveOverlayScale = new FabricBooleanConfigValue(CONFIG, "adaptiveOverlayScale", true);
     }
 }

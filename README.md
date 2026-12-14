@@ -106,7 +106,7 @@ Feel free to let me known if you encounter any.
 - Select JDK 21 (read below\*), [Adoptium Temurin JDK](https://adoptium.net/temurin/releases?version=21&os=any&arch=any&mode=filter) recommended  
 - Let `Gradle` load/sync the project's configuration. Or manually start it by finding the `Gradle` icon (elephant) on the right and pressing "Sync all Gradle projects" (2 arrows)  
 - Make sure the bar on the bottom right disappeared after loading everything  
-- In `Gradle` tasks now use `forge / fabric -> Tasks -> loom -> runClient` and to run the game and `forge / fabric -> Tasks -> build -> build` to create a jar in `/(forge/fabric)/build/libs/<...>.jar`.
+- In `Gradle` tasks now use `neoforge / fabric -> Tasks -> loom -> runClient` and to run the game and `neoforge / fabric -> Tasks -> build -> build` to create a jar in `/(neoforge/fabric)/build/libs/<...>.jar`.
 
 ## Extra notes:
 
